@@ -1,3 +1,14 @@
+# Changelog
+
+## Unreleased
+
+- fix(Editor): compile the editor-only package without a missing runtime assembly
+- fix(Editor): use enabled Build Profile scenes and their actual build indices
+- fix(Editor): keep scene selection project-scoped and resilient to asset moves
+- fix(Editor): restore the previous Play Mode start scene after RapidoPlay stops
+- feat(Editor): stop Play Mode from either RapidoPlay play button
+- feat(Editor): refresh the scene popup with clearer open, play, and missing states
+- ci: align tagged package releases with MyLocalization
 
 ## [1.0.1](https://github.com/okhotnikov/RapidoPlay_UnityAsset/compare/14724e842389c2c8313ad53d783c8ae4365428f4...v1.0.1) (2026-03-23)
 

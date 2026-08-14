@@ -1,161 +1,331 @@
 namespace RapidoPlay
 {
+    using System;
+    using System.IO;
     using UnityEditor;
+    using UnityEditor.SceneManagement;
     using UnityEditor.Toolbars;
     using UnityEngine;
-    using System.IO;
-    using UnityEditor.SceneManagement;
 
+    [InitializeOnLoad]
     public static class RapidoPlayEditor
     {
-        private const string PREF_KEY = "MyCustomSelectedScene";
-        private const string TOOLBAR_ICONS_PATH = "Packages/com.eokhotnikov.rapidoplay/Editor/Icons/";
-        private const string ON_PLAY_POSTFIX = "_onPlay";
-        private const int MAX_CHARS = 12;
-        private static MainToolbarDropdown _toolbarButton;
-        private static MainToolbarContent _toolbarButtonContent;
-        private static SceneAsset _lastOpenedScene = null;
+        private const string ToolbarRoot = "RapidoPlay/";
+        // Keep these IDs stable: Unity stores toolbar visibility and placement by element ID.
+        private const string SceneSwitcherId = ToolbarRoot + "SceneSwitcher";
+        private const string PlaySelectedSceneId = ToolbarRoot + "PlaySelectedSceneButton";
+        private const string PlayFirstSceneId = ToolbarRoot + "PlayFirstSceneButton";
+
+        private const string LegacySelectedScenePrefKey = "MyCustomSelectedScene";
+        private const string SelectedScenePrefPrefix = "RapidoPlay.SelectedSceneGuid.";
+        private const string SelectedSceneMigrationPrefPrefix = "RapidoPlay.SelectedSceneMigrated.";
+        private const string StartSceneOverrideActiveKey = "RapidoPlay.StartSceneOverride.Active";
+        private const string PreviousStartSceneGuidKey = "RapidoPlay.StartSceneOverride.PreviousGuid";
+
+        private const string ToolbarIconsPath = "Packages/com.eokhotnikov.rapidoplay/Editor/Icons/";
+        private const string OnPlayPostfix = "_onPlay";
+        private const int MaxSceneNameLength = 18;
+
+        private static string ProjectKeySuffix => Hash128.Compute(Application.dataPath).ToString();
+        private static string SelectedScenePrefKey => SelectedScenePrefPrefix + ProjectKeySuffix;
+        private static string SelectedSceneMigrationPrefKey => SelectedSceneMigrationPrefPrefix + ProjectKeySuffix;
 
         public static string SelectedScenePath
         {
-            get => EditorPrefs.GetString(PREF_KEY, "");
-            set => EditorPrefs.SetString(PREF_KEY, value);
+            get
+            {
+                MigrateLegacySelectionIfNeeded();
+
+                var guid = EditorPrefs.GetString(SelectedScenePrefKey, string.Empty);
+                if (string.IsNullOrEmpty(guid))
+                    return string.Empty;
+
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!string.IsNullOrEmpty(path) && AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
+                    return path;
+
+                EditorPrefs.DeleteKey(SelectedScenePrefKey);
+                return string.Empty;
+            }
+            private set
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    EditorPrefs.DeleteKey(SelectedScenePrefKey);
+                    return;
+                }
+
+                var guid = AssetDatabase.AssetPathToGUID(value);
+                if (string.IsNullOrEmpty(guid))
+                    EditorPrefs.DeleteKey(SelectedScenePrefKey);
+                else
+                    EditorPrefs.SetString(SelectedScenePrefKey, guid);
+            }
         }
 
         static RapidoPlayEditor()
         {
-            EditorApplication.playModeStateChanged += (state) =>
-            {
-                MainToolbar.Refresh("RapidoPlay/PlayFirstSceneButton");
-                MainToolbar.Refresh("RapidoPlay/PlaySelectedSceneButton");
-                HandleOnPlayModeChanged(state);
-            };
+            EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
+            EditorBuildSettings.sceneListChanged += HandleSceneListChanged;
+            EditorApplication.delayCall += RestoreStartSceneAfterInterruptedPlayMode;
         }
 
-        [MainToolbarElement("RapidoPlay/SceneSwitcher", defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 0)]
+        [MainToolbarElement(SceneSwitcherId, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 0)]
         public static MainToolbarElement CreateSceneSwitcher()
         {
-            _toolbarButtonContent = new MainToolbarContent("Scenes", "Open and select scenes");
             var path = SelectedScenePath;
-            var name = string.IsNullOrEmpty(path) ? "Select Scene" : Path.GetFileNameWithoutExtension(path);
-            if (name.Length > MAX_CHARS)
-                name = name[..MAX_CHARS] + "...";
+            var sceneName = string.IsNullOrEmpty(path)
+                ? "Select Scene"
+                : Truncate(Path.GetFileNameWithoutExtension(path), MaxSceneNameLength);
+            var tooltip = string.IsNullOrEmpty(path)
+                ? "Choose a scene to start Play Mode from"
+                : $"Play Mode target: {path}";
+            var content = new MainToolbarContent(sceneName, tooltip);
 
-            _toolbarButtonContent.text = $"{name}";
-
-            _toolbarButton = new MainToolbarDropdown(_toolbarButtonContent, (Rect rect) =>
+            return new MainToolbarDropdown(content, rect =>
             {
                 PopupWindow.Show(rect, new ScenePopupContent());
             });
-
-            return _toolbarButton;
         }
 
-        [MainToolbarElement("RapidoPlay/PlaySelectedSceneButton", defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 1)]
+        [MainToolbarElement(PlaySelectedSceneId, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 1)]
         public static MainToolbarElement CreatePlaySelectedSceneButton()
         {
-            var btnName = "PlaySelectedSceneButton";
-            var fullName = EditorApplication.isPlaying ? btnName + ON_PLAY_POSTFIX : btnName;
-            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TOOLBAR_ICONS_PATH}{fullName}.png");
-            var content = new MainToolbarContent(icon,"Play Selected Scene");
+            var content = CreatePlayButtonContent(
+                "PlaySelectedSceneButton",
+                EditorApplication.isPlaying ? "Stop Play Mode" : "Play the selected scene");
 
             return new MainToolbarButton(content, () =>
             {
-                if (EditorApplication.isPlaying)
+                if (StopPlayModeOrWaitForTransition())
                     return;
 
-                if (string.IsNullOrEmpty(SelectedScenePath))
+                var selectedScenePath = SelectedScenePath;
+                if (string.IsNullOrEmpty(selectedScenePath))
                 {
                     EditorUtility.DisplayDialog(
                         "No Scene Selected",
-                        "Please select a scene using the dropdown before trying to play.",
+                        "Choose a scene in the RapidoPlay scene menu before starting Play Mode.",
                         "OK");
                     return;
                 }
 
-                foreach (var scene in EditorBuildSettings.scenes)
+                if (!TryGetEnabledBuildScene(selectedScenePath, out var scene))
                 {
-                    if (!scene.path.Equals(SelectedScenePath))
-                        continue;
+                    if (EditorUtility.DisplayDialog(
+                            "Scene Is Not Enabled",
+                            "The selected scene is not enabled in the active Build Profile. Enable it or choose another scene.",
+                            "Open Build Profiles",
+                            "Cancel"))
+                    {
+                        OpenBuildProfiles();
+                    }
 
-                    StartFromScene(scene.path);
                     return;
                 }
 
-                EditorUtility.DisplayDialog(
-                    "Scene Not in Build Settings",
-                    "The selected scene is not included in the Build Settings. Please add it to the Build Settings to use this feature.",
-                    "OK");
+                StartFromScene(scene.path);
             });
         }
 
-        [MainToolbarElement("RapidoPlay/PlayFirstSceneButton", defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 2)]
+        [MainToolbarElement(PlayFirstSceneId, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 2)]
         public static MainToolbarElement CreatePlayFirstSceneButton()
         {
-            var btnName = "PlayFirstSceneButton";
-            var fullName = EditorApplication.isPlaying ? btnName + ON_PLAY_POSTFIX : btnName;
-            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TOOLBAR_ICONS_PATH}{fullName}.png");
-            var content = new MainToolbarContent(icon,"Play First Scene (as device)");
+            var content = CreatePlayButtonContent(
+                "PlayFirstSceneButton",
+                EditorApplication.isPlaying ? "Stop Play Mode" : "Play from build index 0");
 
             return new MainToolbarButton(content, () =>
             {
-                if (EditorApplication.isPlaying)
+                if (StopPlayModeOrWaitForTransition())
                     return;
 
-                if (EditorBuildSettings.scenes.Length > 0)
-                {
-                    var scenePath = EditorBuildSettings.scenes[0].path;
-                    StartFromScene(scenePath);
-                }
-                else
+                if (!TryGetFirstEnabledBuildScene(out var scene))
                 {
                     if (EditorUtility.DisplayDialog(
-                            "Cannot Start",
-                            "No scenes in Build Settings. Please add at least one scene to the Build Settings to use this feature.",
-                            "Open Build Settings",
+                            "No Enabled Scenes",
+                            "The active Build Profile has no enabled scenes.",
+                            "Open Build Profiles",
                             "Cancel"))
                     {
-                        EditorWindow.GetWindow(System.Type.GetType("UnityEditor.BuildPlayerWindow,UnityEditor"));
+                        OpenBuildProfiles();
                     }
+
+                    return;
                 }
+
+                StartFromScene(scene.path);
             });
+        }
+
+        public static void SelectScene(string path)
+        {
+            if (!TryGetEnabledBuildScene(path, out _))
+                return;
+
+            SelectedScenePath = path;
+            RefreshToolbar();
+        }
+
+        public static void OpenBuildProfiles()
+        {
+            if (EditorApplication.ExecuteMenuItem("File/Build Profiles"))
+                return;
+
+            var buildPlayerWindowType = Type.GetType("UnityEditor.BuildPlayerWindow,UnityEditor");
+            if (buildPlayerWindowType != null)
+                EditorWindow.GetWindow(buildPlayerWindowType);
+        }
+
+        private static MainToolbarContent CreatePlayButtonContent(string iconName, string tooltip)
+        {
+            var displayedIconName = EditorApplication.isPlaying ? iconName + OnPlayPostfix : iconName;
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>($"{ToolbarIconsPath}{displayedIconName}.png");
+            return new MainToolbarContent(icon, tooltip);
+        }
+
+        private static bool StopPlayModeOrWaitForTransition()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorApplication.isPlaying = false;
+                return true;
+            }
+
+            return EditorApplication.isPlayingOrWillChangePlaymode;
         }
 
         private static void StartFromScene(string scenePath)
         {
             var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath);
-
-            if (EditorApplication.isPlaying)
+            if (sceneAsset == null)
             {
-                _lastOpenedScene = sceneAsset;
-                EditorApplication.isPlaying = false;
+                EditorUtility.DisplayDialog(
+                    "Scene Asset Missing",
+                    $"RapidoPlay could not load the scene at:\n{scenePath}",
+                    "OK");
                 return;
             }
 
-            SwitchScene(sceneAsset);
-        }
-
-        private static void SwitchScene(SceneAsset scene)
-        {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                return;
-
-            EditorSceneManager.playModeStartScene = scene;
+            RememberPreviousStartScene();
+            EditorSceneManager.playModeStartScene = sceneAsset;
             EditorApplication.isPlaying = true;
         }
 
-        private static void HandleOnPlayModeChanged(PlayModeStateChange playModeState)
+        private static void RememberPreviousStartScene()
         {
-            if (playModeState == PlayModeStateChange.ExitingPlayMode)
-            {
-                EditorSceneManager.playModeStartScene = null;
-            }
+            if (SessionState.GetBool(StartSceneOverrideActiveKey, false))
+                return;
+
+            var previousScene = EditorSceneManager.playModeStartScene;
+            var previousPath = previousScene == null ? string.Empty : AssetDatabase.GetAssetPath(previousScene);
+            var previousGuid = string.IsNullOrEmpty(previousPath)
+                ? string.Empty
+                : AssetDatabase.AssetPathToGUID(previousPath);
+
+            SessionState.SetString(PreviousStartSceneGuidKey, previousGuid);
+            SessionState.SetBool(StartSceneOverrideActiveKey, true);
         }
 
-        public static void SelectScene(string path)
+        private static void RestorePreviousStartScene()
         {
-            SelectedScenePath = path;
-            MainToolbar.Refresh("RapidoPlay/SceneSwitcher");
+            if (!SessionState.GetBool(StartSceneOverrideActiveKey, false))
+                return;
+
+            var previousGuid = SessionState.GetString(PreviousStartSceneGuidKey, string.Empty);
+            var previousPath = string.IsNullOrEmpty(previousGuid)
+                ? string.Empty
+                : AssetDatabase.GUIDToAssetPath(previousGuid);
+            var previousScene = string.IsNullOrEmpty(previousPath)
+                ? null
+                : AssetDatabase.LoadAssetAtPath<SceneAsset>(previousPath);
+
+            EditorSceneManager.playModeStartScene = previousScene;
+            SessionState.EraseString(PreviousStartSceneGuidKey);
+            SessionState.EraseBool(StartSceneOverrideActiveKey);
+        }
+
+        private static void RestoreStartSceneAfterInterruptedPlayMode()
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                RestorePreviousStartScene();
+        }
+
+        private static void HandlePlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredEditMode)
+                RestorePreviousStartScene();
+
+            RefreshToolbar();
+        }
+
+        private static void HandleSceneListChanged()
+        {
+            var selectedPath = SelectedScenePath;
+            if (!string.IsNullOrEmpty(selectedPath) && !TryGetEnabledBuildScene(selectedPath, out _))
+                SelectedScenePath = string.Empty;
+
+            RefreshToolbar();
+        }
+
+        private static void RefreshToolbar()
+        {
+            MainToolbar.Refresh(SceneSwitcherId);
+            MainToolbar.Refresh(PlaySelectedSceneId);
+            MainToolbar.Refresh(PlayFirstSceneId);
+        }
+
+        private static bool TryGetEnabledBuildScene(string path, out EditorBuildSettingsScene result)
+        {
+            foreach (var scene in EditorBuildSettings.scenes)
+            {
+                if (scene.enabled && string.Equals(scene.path, path, StringComparison.Ordinal))
+                {
+                    result = scene;
+                    return true;
+                }
+            }
+
+            result = null;
+            return false;
+        }
+
+        private static bool TryGetFirstEnabledBuildScene(out EditorBuildSettingsScene result)
+        {
+            foreach (var scene in EditorBuildSettings.scenes)
+            {
+                if (!scene.enabled)
+                    continue;
+
+                result = scene;
+                return true;
+            }
+
+            result = null;
+            return false;
+        }
+
+        private static void MigrateLegacySelectionIfNeeded()
+        {
+            if (EditorPrefs.GetBool(SelectedSceneMigrationPrefKey, false))
+                return;
+
+            if (!EditorPrefs.HasKey(SelectedScenePrefKey) && EditorPrefs.HasKey(LegacySelectedScenePrefKey))
+            {
+                var legacyPath = EditorPrefs.GetString(LegacySelectedScenePrefKey, string.Empty);
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(legacyPath) != null)
+                    SelectedScenePath = legacyPath;
+            }
+
+            EditorPrefs.SetBool(SelectedSceneMigrationPrefKey, true);
+        }
+
+        private static string Truncate(string value, int maxLength)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length <= maxLength)
+                return value;
+
+            return value.Substring(0, maxLength - 1) + "…";
         }
     }
 }

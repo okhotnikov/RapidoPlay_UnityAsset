@@ -1,9 +1,7 @@
 {
   "name": "RapidoPlay.Editor",
   "rootNamespace": "RapidoPlay",
-  "references": [
-    "RapidoPlay.Runtime"
-  ],
+  "references": [],
   "includePlatforms": [
     "Editor"
   ],
