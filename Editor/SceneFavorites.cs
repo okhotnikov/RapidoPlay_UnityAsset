@@ -9,6 +9,7 @@ namespace RapidoPlay
     {
         private readonly string _preferenceKey;
         private readonly HashSet<string> _guids = new(StringComparer.OrdinalIgnoreCase);
+        internal event Action Changed;
 
         internal SceneFavorites(string preferenceKey)
         {
@@ -34,12 +35,14 @@ namespace RapidoPlay
             if (_guids.Count == 0)
             {
                 EditorPrefs.DeleteKey(_preferenceKey);
+                Changed?.Invoke();
                 return;
             }
 
             var sortedGuids = new List<string>(_guids);
             sortedGuids.Sort(StringComparer.Ordinal);
             EditorPrefs.SetString(_preferenceKey, string.Join(";", sortedGuids));
+            Changed?.Invoke();
         }
 
         private static bool TryNormalizeGuid(string value, out string normalized)

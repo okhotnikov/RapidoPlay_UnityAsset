@@ -34,7 +34,7 @@ namespace RapidoPlay.Tests
         [TestCase("Assets/Сцены/Лес.unity", "лес", true)]
         public void SearchMatchesNameOrPathIgnoringCase(string path, string query, bool expected)
         {
-            Assert.That(ScenePopupContent.MatchesSearch(path, query), Is.EqualTo(expected));
+            Assert.That(SceneCatalog.MatchesSearch(path, query), Is.EqualTo(expected));
         }
 
         [Test]

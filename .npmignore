@@ -1,5 +1,7 @@
 .github/
 scripts~/
+research_notes/
+research_notes.meta
 dist/
 .DS_Store
 **/.DS_Store

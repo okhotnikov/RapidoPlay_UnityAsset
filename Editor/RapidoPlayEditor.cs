@@ -29,6 +29,8 @@ namespace RapidoPlay
         private static string ProjectKeySuffix => Hash128.Compute(Application.dataPath).ToString();
         private static string SelectedScenePrefKey => SelectedScenePrefPrefix + ProjectKeySuffix;
         private static string SelectedSceneMigrationPrefKey => SelectedSceneMigrationPrefPrefix + ProjectKeySuffix;
+        internal static SceneHistory History { get; } = new("RapidoPlay.RecentSceneGuids." + ProjectKeySuffix);
+        internal static SceneFavorites Favorites { get; } = new("RapidoPlay.FavoriteSceneGuids." + ProjectKeySuffix);
 
         public static string SelectedScenePath
         {
@@ -44,7 +46,8 @@ namespace RapidoPlay
                 if (!string.IsNullOrEmpty(path) && AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
                     return path;
 
-                EditorPrefs.DeleteKey(SelectedScenePrefKey);
+                if (!EditorApplication.isUpdating && !EditorApplication.isCompiling)
+                    EditorPrefs.DeleteKey(SelectedScenePrefKey);
                 return string.Empty;
             }
             private set
@@ -99,37 +102,7 @@ namespace RapidoPlay
                 "PlaySelectedSceneButton",
                 EditorApplication.isPlaying ? "Stop Play Mode" : "Play the selected scene");
 
-            return new MainToolbarButton(content, () =>
-            {
-                if (StopPlayModeOrWaitForTransition())
-                    return;
-
-                var selectedScenePath = SelectedScenePath;
-                if (string.IsNullOrEmpty(selectedScenePath))
-                {
-                    EditorUtility.DisplayDialog(
-                        "No Scene Selected",
-                        "Choose a scene in the RapidoPlay scene menu before starting Play Mode.",
-                        "OK");
-                    return;
-                }
-
-                if (!TryGetEnabledBuildScene(selectedScenePath, out var scene))
-                {
-                    if (EditorUtility.DisplayDialog(
-                            "Scene Is Not Enabled",
-                            "The selected scene is not enabled in the active Build Profile. Enable it or choose another scene.",
-                            "Open Build Profiles",
-                            "Cancel"))
-                    {
-                        OpenBuildProfiles();
-                    }
-
-                    return;
-                }
-
-                StartFromScene(scene.path);
-            });
+            return new MainToolbarButton(content, PlaySelectedScene);
         }
 
         [MainToolbarElement(PlayFirstSceneId, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 2)]
@@ -139,36 +112,60 @@ namespace RapidoPlay
                 "PlayFirstSceneButton",
                 EditorApplication.isPlaying ? "Stop Play Mode" : "Play from build index 0");
 
-            return new MainToolbarButton(content, () =>
-            {
-                if (StopPlayModeOrWaitForTransition())
-                    return;
-
-                if (!TryGetFirstEnabledBuildScene(out var scene))
-                {
-                    if (EditorUtility.DisplayDialog(
-                            "No Enabled Scenes",
-                            "The active Build Profile has no enabled scenes.",
-                            "Open Build Profiles",
-                            "Cancel"))
-                    {
-                        OpenBuildProfiles();
-                    }
-
-                    return;
-                }
-
-                StartFromScene(scene.path);
-            });
+            return new MainToolbarButton(content, PlayFirstScene);
         }
 
-        public static void SelectScene(string path)
+        internal static void PlaySelectedScene()
         {
-            if (!TryGetEnabledBuildScene(path, out _))
+            if (StopPlayModeOrWaitForTransition())
                 return;
 
+            var path = SelectedScenePath;
+            if (string.IsNullOrEmpty(path))
+            {
+                EditorUtility.DisplayDialog("No Scene Selected",
+                    "Choose a scene in RapidoPlay before starting Play Mode.", "OK");
+                return;
+            }
+
+            // A Play Mode start scene need not be included in the player's build list.
+            StartFromScene(path);
+        }
+
+        internal static void PlayFirstScene()
+        {
+            if (StopPlayModeOrWaitForTransition())
+                return;
+
+            if (!TryGetFirstEnabledBuildScene(out var scene))
+            {
+                if (EditorUtility.DisplayDialog("No Enabled Scenes",
+                        "The active Build Profile has no enabled scenes.", "Open Build Profiles", "Cancel"))
+                    OpenBuildProfiles();
+                return;
+            }
+
+            StartFromScene(scene.path);
+        }
+
+        public static void SelectScene(string path) => TrySelectScene(path);
+
+        internal static bool TrySelectScene(string path)
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating
+                || string.IsNullOrEmpty(path) || AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null)
+                return false;
+
             SelectedScenePath = path;
+            RecordSceneUse(path);
             RefreshToolbar();
+            return true;
+        }
+
+        internal static void RecordSceneUse(string path)
+        {
+            if (!string.IsNullOrEmpty(path))
+                History.Record(AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets));
         }
 
         public static void OpenBuildProfiles()
@@ -275,6 +272,9 @@ namespace RapidoPlay
 
         private static void HandlePlayModeStateChanged(PlayModeStateChange state)
         {
+            if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(StartSceneOverrideActiveKey, false))
+                RecordSceneUse(AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+
             if (state == PlayModeStateChange.EnteredEditMode)
             {
                 WatchStartSceneOverride();
@@ -286,10 +286,7 @@ namespace RapidoPlay
 
         private static void HandleSceneListChanged()
         {
-            var selectedPath = SelectedScenePath;
-            if (!string.IsNullOrEmpty(selectedPath) && !TryGetEnabledBuildScene(selectedPath, out _))
-                SelectedScenePath = string.Empty;
-
+            // Selection can now intentionally point outside the active Build Profile.
             RefreshToolbar();
         }
 
@@ -298,21 +295,6 @@ namespace RapidoPlay
             MainToolbar.Refresh(SceneSwitcherId);
             MainToolbar.Refresh(PlaySelectedSceneId);
             MainToolbar.Refresh(PlayFirstSceneId);
-        }
-
-        private static bool TryGetEnabledBuildScene(string path, out EditorBuildSettingsScene result)
-        {
-            foreach (var scene in EditorBuildSettings.scenes)
-            {
-                if (scene.enabled && string.Equals(scene.path, path, StringComparison.Ordinal))
-                {
-                    result = scene;
-                    return true;
-                }
-            }
-
-            result = null;
-            return false;
         }
 
         private static bool TryGetFirstEnabledBuildScene(out EditorBuildSettingsScene result)

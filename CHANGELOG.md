@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- feat(Editor): browse and play all scenes under Assets, including scenes outside the active Build Profile
+- feat(Editor): remember the last 12 used scenes per project and filter or clear recent history
+- feat(Editor): add a keyboard scene picker, navigation, and rebindable Shortcut Manager commands
+- feat(Editor): open scenes additively while preserving open scenes and the active scene
+- fix(Editor): share favorite state between the toolbar popup and keyboard picker
+- test(Editor): cover recent history, combined scene filters, stable ordering, and keyboard navigation
+- docs: compare Asset Store and open-source scene workflows and document the four additions
 - feat(Editor): search enabled scenes by name or path
 - feat(Editor): pin project-local favorite scenes and filter the scene menu
 - fix(Editor): refresh scene menus after asset and scene-list changes without reordering a pressed row

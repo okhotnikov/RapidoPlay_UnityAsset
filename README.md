@@ -43,22 +43,43 @@ Custom toolbar elements can be shown or hidden by each Unity layout.
 
 ## Usage
 
-- **Scene Switcher** lists enabled scenes from the active Build Profile. Click a row to make it the Play Mode target, or click its scene icon to open it for editing.
-- **Search** filters scenes by any part of their name or project path, ignoring case and surrounding whitespace. Use `×` to clear the search.
+- **Scene Switcher** has three lists: **Build Profile** (enabled build scenes), **All Scenes** (all scenes under `Assets`), and **Recent** (the last 12 scenes used through RapidoPlay). Click a name to make it the Play Mode target.
+- **Search** filters the current list by any part of the scene name or project path, ignoring case and surrounding whitespace. Use `×` to clear the search.
 - **Favorites**: click a scene's star to keep it at the top of the menu. Toggle **Favorites** to show only starred scenes; search also works within this filter. The displayed build indices and Build Profile order are unchanged.
-- **Play Selected Scene** enters Play Mode from the selected scene.
+- **Play Selected Scene** enters Play Mode from any selected scene, including scenes outside the active Build Profile. A `—` instead of a build index means the scene is not enabled in that profile. RapidoPlay does not add scenes to the build list.
 - **Play First Scene** enters Play Mode from build index `0`, meaning the first enabled scene in the active Build Profile.
 - Click either RapidoPlay play button while the Editor is playing to stop Play Mode.
+- **Open Additive**: click `+` to add a scene without closing the open scenes or changing the active scene. An already loaded scene is not opened twice. This keeps the picker open so you can add another scene. Use the scene icon for normal single-scene opening, with Unity's save/cancel prompt.
 
-The selected scene and favorites are stored locally per Unity project by asset GUID, so renaming or moving a scene keeps its identity and different projects do not overwrite each other's preferences. Favorites remain saved when a scene is disabled or absent from the active Build Profile; it reappears as a favorite when enabled again. A missing scene cannot be selected, opened, or newly starred, but an existing star can be removed while its build entry remains in the list.
+Recent records scene selection, successful opening, and successful entry into Play Mode through RapidoPlay. Reusing a scene moves it to the front without duplicates. Recent always stays in recency order, including when filtering favorites. **Clear Recent** clears only history. Missing assets are hidden from Recent; their GUIDs remain until cleared or evicted so an asset restored with the same GUID can reappear.
+
+`ACTIVE` marks the current active scene, `OPEN` marks another loaded scene, and `PLAY` marks the chosen Play Mode target. These are independent: opening a scene additively does not change the Play target.
+
+### Keyboard commands
+
+Press **Alt+Shift+R** (**Option+Shift+R** on macOS), or use **Tools > RapidoPlay > Open Scene Picker**, to open a utility window with the same scene browser. The toolbar dropdown remains available. In either picker:
+
+| Key | Action |
+| --- | --- |
+| Up / Down | Move the outlined keyboard target, skipping missing scenes |
+| Enter | Select the target for Play Mode and close the picker |
+| Shift+Enter | Open the target normally |
+| Alt+Enter / Option+Enter | Open the target additively |
+| Escape | Clear a nonempty search; otherwise close the picker |
+
+Find **RapidoPlay** in Unity's **Edit > Shortcuts** to rebind the picker or assign keys to **Play Selected or Stop**, **Play First or Stop**, **Open Selected Scene**, and **Open Selected Additively**. The latter commands have no default bindings. All commands are also under **Tools > RapidoPlay**. Unity's Shortcut Manager handles any conflicts with your existing bindings.
+
+The selected scene, favorites, and recent history are stored locally per Unity project by asset GUID, so renaming or moving a scene keeps its identity and different projects do not overwrite each other's preferences. Selection and favorites remain saved when a scene is disabled or absent from the active Build Profile; use All Scenes or Recent to reach it. A missing scene cannot be selected, opened, or newly starred, but an existing star can be removed while its build entry remains in the list. Moving the project folder itself creates a new preference scope.
 
 RapidoPlay temporarily overrides `EditorSceneManager.playModeStartScene` and restores the previous value after Play Mode ends or a start request is cancelled. Opening a scene for editing is disabled during Play Mode, transitions, compilation, and asset import. The menu refreshes after scene-list and project changes.
 
 ## Tests
 
-Editor tests are in `Tests/Editor`. In a consuming project with Unity Test Framework, add `"com.eokhotnikov.rapidoplay"` to the `testables` array in `Packages/manifest.json`, then use the Edit Mode tab of Test Runner. The tests cover search matching and local favorite persistence and use temporary preference keys cleaned up after each test. They do not enter Play Mode.
+Editor tests are in `Tests/Editor`. In a consuming project with Unity Test Framework, add `"com.eokhotnikov.rapidoplay"` to the `testables` array in `Packages/manifest.json`, then use the Edit Mode tab of Test Runner. The tests cover search, favorites, history persistence/eviction, stable list ordering, and keyboard target navigation. They use temporary preference keys cleaned up after each test and do not enter Play Mode.
 
 These tests were authored and statically checked, but were not executed during the compatibility review. See the review for the manual checks covering Play Mode, asset moves, Build Profiles, and UI interactions.
+
+The [feature research report](<reports/Новые функции RapidoPlay.md>) compares similar Asset Store and open-source tools and explains the four scene-workflow additions. Ideas were implemented with public Unity APIs; no third-party code or asset dependency was added.
 
 ## Publishing a release
 
