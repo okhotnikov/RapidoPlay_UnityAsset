@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- feat(Editor): search enabled scenes by name or path
+- feat(Editor): pin project-local favorite scenes and filter the scene menu
+- fix(Editor): refresh scene menus after asset and scene-list changes without reordering a pressed row
+- fix(Editor): guard scene opening during Play Mode, compilation, and import
+- fix(Editor): restore cancelled Play Mode overrides across domain reloads and defer restoration during import
+- fix(Editor): use a typed Build Profiles fallback without an assembly-name dependency
+- test(Editor): add search and favorite persistence cases (statically checked; not executed)
+- docs: record the Unity 6.3 LTS / 6.6 static compatibility review
 - fix(Editor): compile the editor-only package without a missing runtime assembly
 - fix(Editor): use enabled Build Profile scenes and their actual build indices
 - fix(Editor): keep scene selection project-scoped and resilient to asset moves

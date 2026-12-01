@@ -9,6 +9,8 @@ RapidoPlay adds fast scene selection and Play Mode controls to the customizable 
 - Unity 6.3 or newer. The public customizable main-toolbar API used by RapidoPlay was introduced in Unity 6.3.
 - At least one enabled scene in the active Build Profile for **Play First Scene**.
 
+The [Unity compatibility review](docs/unity-compatibility-review.md) records the static API review against Unity 6.3 LTS and 6.6 and the checks that still require an Editor run.
+
 ## Installation
 
 1. Open **Window > Package Manager**.
@@ -42,11 +44,21 @@ Custom toolbar elements can be shown or hidden by each Unity layout.
 ## Usage
 
 - **Scene Switcher** lists enabled scenes from the active Build Profile. Click a row to make it the Play Mode target, or click its scene icon to open it for editing.
+- **Search** filters scenes by any part of their name or project path, ignoring case and surrounding whitespace. Use `×` to clear the search.
+- **Favorites**: click a scene's star to keep it at the top of the menu. Toggle **Favorites** to show only starred scenes; search also works within this filter. The displayed build indices and Build Profile order are unchanged.
 - **Play Selected Scene** enters Play Mode from the selected scene.
 - **Play First Scene** enters Play Mode from build index `0`, meaning the first enabled scene in the active Build Profile.
 - Click either RapidoPlay play button while the Editor is playing to stop Play Mode.
 
-The selected scene is stored per Unity project by asset GUID, so renaming or moving the scene does not lose the selection and different projects do not overwrite each other's choice. RapidoPlay temporarily overrides `EditorSceneManager.playModeStartScene` and restores the previous value after Play Mode ends.
+The selected scene and favorites are stored locally per Unity project by asset GUID, so renaming or moving a scene keeps its identity and different projects do not overwrite each other's preferences. Favorites remain saved when a scene is disabled or absent from the active Build Profile; it reappears as a favorite when enabled again. A missing scene cannot be selected, opened, or newly starred, but an existing star can be removed while its build entry remains in the list.
+
+RapidoPlay temporarily overrides `EditorSceneManager.playModeStartScene` and restores the previous value after Play Mode ends or a start request is cancelled. Opening a scene for editing is disabled during Play Mode, transitions, compilation, and asset import. The menu refreshes after scene-list and project changes.
+
+## Tests
+
+Editor tests are in `Tests/Editor`. In a consuming project with Unity Test Framework, add `"com.eokhotnikov.rapidoplay"` to the `testables` array in `Packages/manifest.json`, then use the Edit Mode tab of Test Runner. The tests cover search matching and local favorite persistence and use temporary preference keys cleaned up after each test. They do not enter Play Mode.
+
+These tests were authored and statically checked, but were not executed during the compatibility review. See the review for the manual checks covering Play Mode, asset moves, Build Profiles, and UI interactions.
 
 ## Publishing a release
 

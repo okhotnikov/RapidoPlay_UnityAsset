@@ -67,7 +67,11 @@ namespace RapidoPlay
         {
             EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
             EditorBuildSettings.sceneListChanged += HandleSceneListChanged;
+            EditorApplication.projectChanged += RefreshToolbar;
             EditorApplication.delayCall += RestoreStartSceneAfterInterruptedPlayMode;
+            // Domain reload drops delegates, but SessionState retains the pending override.
+            if (SessionState.GetBool(StartSceneOverrideActiveKey, false))
+                WatchStartSceneOverride();
         }
 
         [MainToolbarElement(SceneSwitcherId, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 0)]
@@ -172,9 +176,7 @@ namespace RapidoPlay
             if (EditorApplication.ExecuteMenuItem("File/Build Profiles"))
                 return;
 
-            var buildPlayerWindowType = Type.GetType("UnityEditor.BuildPlayerWindow,UnityEditor");
-            if (buildPlayerWindowType != null)
-                EditorWindow.GetWindow(buildPlayerWindowType);
+            EditorWindow.GetWindow<BuildPlayerWindow>();
         }
 
         private static MainToolbarContent CreatePlayButtonContent(string iconName, string tooltip)
@@ -192,7 +194,8 @@ namespace RapidoPlay
                 return true;
             }
 
-            return EditorApplication.isPlayingOrWillChangePlaymode;
+            return EditorApplication.isPlayingOrWillChangePlaymode
+                || EditorApplication.isCompiling || EditorApplication.isUpdating;
         }
 
         private static void StartFromScene(string scenePath)
@@ -209,6 +212,7 @@ namespace RapidoPlay
 
             RememberPreviousStartScene();
             EditorSceneManager.playModeStartScene = sceneAsset;
+            WatchStartSceneOverride();
             EditorApplication.isPlaying = true;
         }
 
@@ -245,16 +249,37 @@ namespace RapidoPlay
             SessionState.EraseBool(StartSceneOverrideActiveKey);
         }
 
+        private static void WatchStartSceneOverride()
+        {
+            EditorApplication.update -= RestoreStartSceneAfterInterruptedPlayMode;
+            EditorApplication.update += RestoreStartSceneAfterInterruptedPlayMode;
+        }
+
         private static void RestoreStartSceneAfterInterruptedPlayMode()
         {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+                return;
+
+            if (EditorApplication.isPlaying)
+            {
+                EditorApplication.update -= RestoreStartSceneAfterInterruptedPlayMode;
+                return;
+            }
+
             if (!EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorApplication.update -= RestoreStartSceneAfterInterruptedPlayMode;
                 RestorePreviousStartScene();
+            }
         }
 
         private static void HandlePlayModeStateChanged(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.EnteredEditMode)
-                RestorePreviousStartScene();
+            {
+                WatchStartSceneOverride();
+                RestoreStartSceneAfterInterruptedPlayMode();
+            }
 
             RefreshToolbar();
         }
