@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The scene picker now labels single and additive opening as **Open alone** and **Add to open scenes**. Loaded scenes show **Already open**. Each row has a larger, labeled favorite toggle.
+
 ## [1.1.0](https://github.com/okhotnikov/RapidoPlay/compare/v1.0.2...v1.1.0) (2026-12-11)
 
 - feat(Editor): browse and play all scenes under Assets, including scenes outside the active Build Profile

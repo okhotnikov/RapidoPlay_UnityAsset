@@ -45,11 +45,11 @@ Custom toolbar elements can be shown or hidden by each Unity layout.
 
 - **Scene Switcher** has three lists: **Build Profile** (enabled build scenes), **All Scenes** (all scenes under `Assets`), and **Recent** (the last 12 scenes used through RapidoPlay). Click a name to make it the Play Mode target.
 - **Search** filters the current list by any part of the scene name or project path, ignoring case and surrounding whitespace. Use `×` to clear the search.
-- **Favorites**: click a scene's star to keep it at the top of the menu. Toggle **Favorites** to show only starred scenes; search also works within this filter. The displayed build indices and Build Profile order are unchanged.
+- Click the star or its **Favorite** label to save a scene for this project. A filled star and **Favorited** mark saved scenes. Click again to remove one. **Favorites only** filters the current list and works with search. Build Profile and All Scenes show favorites first. Recent keeps its time order.
 - **Play Selected Scene** enters Play Mode from any selected scene, including scenes outside the active Build Profile. A `—` instead of a build index means the scene is not enabled in that profile. RapidoPlay does not add scenes to the build list.
 - **Play First Scene** enters Play Mode from build index `0`, meaning the first enabled scene in the active Build Profile.
 - Click either RapidoPlay play button while the Editor is playing to stop Play Mode.
-- **Open Additive**: click `+` to add a scene without closing the open scenes or changing the active scene. An already loaded scene is not opened twice. This keeps the picker open so you can add another scene. Use the scene icon for normal single-scene opening, with Unity's save/cancel prompt.
+- **Open alone** opens the scene by itself, with Unity's save/cancel prompt for modified scenes. **Add to open scenes** loads it alongside the current scenes and keeps the active scene and Play Mode target. The picker stays open so you can add another. A loaded scene shows **Already open**.
 
 Recent records scene selection, successful opening, and successful entry into Play Mode through RapidoPlay. Reusing a scene moves it to the front without duplicates. Recent always stays in recency order, including when filtering favorites. **Clear Recent** clears only history. Missing assets are hidden from Recent; their GUIDs remain until cleared or evicted so an asset restored with the same GUID can reappear.
 
