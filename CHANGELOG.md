@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [1.1.0](https://github.com/okhotnikov/RapidoPlay/compare/v1.0.2...v1.1.0) (2026-12-11)
 
 - feat(Editor): browse and play all scenes under Assets, including scenes outside the active Build Profile
 - feat(Editor): remember the last 12 used scenes per project and filter or clear recent history
@@ -17,6 +17,11 @@
 - fix(Editor): use a typed Build Profiles fallback without an assembly-name dependency
 - test(Editor): add search and favorite persistence cases (statically checked; not executed)
 - docs: record the Unity 6.3 LTS / 6.6 static compatibility review
+
+Validation: static API and C# checks only. Unity, Play Mode, builds, and Editor tests were not run; remaining runtime and UI checks are listed in [the compatibility review](docs/unity-compatibility-review.md).
+
+## [1.0.2](https://github.com/okhotnikov/RapidoPlay/compare/v1.0.1...v1.0.2) (2026-08-14)
+
 - fix(Editor): compile the editor-only package without a missing runtime assembly
 - fix(Editor): use enabled Build Profile scenes and their actual build indices
 - fix(Editor): keep scene selection project-scoped and resilient to asset moves

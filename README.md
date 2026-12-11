@@ -1,6 +1,6 @@
 # RapidoPlay for Unity
 
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/okhotnikov/RapidoPlay_UnityAsset) ![GitHub License](https://img.shields.io/github/license/okhotnikov/RapidoPlay_UnityAsset)
+![GitHub release (latest by date)](https://img.shields.io/github/v/release/okhotnikov/RapidoPlay) ![GitHub License](https://img.shields.io/github/license/okhotnikov/RapidoPlay)
 
 RapidoPlay adds fast scene selection and Play Mode controls to the customizable Unity main toolbar. It uses Unity's public toolbar API and does not rely on reflection to inject controls into the toolbar.
 
@@ -17,11 +17,11 @@ The [Unity compatibility review](docs/unity-compatibility-review.md) records the
 2. Click `+` and choose **Add package from git URL...**.
 3. Enter:
 
-   `https://github.com/okhotnikov/RapidoPlay_UnityAsset.git`
+   `https://github.com/okhotnikov/RapidoPlay.git`
 
 To install a specific release, append its tag:
 
-`https://github.com/okhotnikov/RapidoPlay_UnityAsset.git#v1.0.1`
+`https://github.com/okhotnikov/RapidoPlay.git#v1.1.0`
 
 You can also download the `com.eokhotnikov.rapidoplay-*.tgz` archive from a GitHub Release and use **Add package from tarball...**.
 
@@ -93,7 +93,7 @@ RapidoPlay follows the same release flow as MyLocalization. Prepare the version 
 Review the generated commit and tag, then push them together:
 
 ```bash
-git push origin main v1.0.2
+git push origin main v1.1.0
 ```
 
 The tag workflow verifies that the tag matches `package.json`, builds a Unity-compatible `.tgz`, and publishes a GitHub Release with generated release notes.

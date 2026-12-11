@@ -1,6 +1,6 @@
 {
   "name": "com.eokhotnikov.rapidoplay",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "displayName": "RapidoPlay",
   "description": "Developer-friendly tools for faster and more convenient Play Mode iteration in Unity.",
   "unity": "6000.3",
@@ -15,7 +15,7 @@
     "unity"
   ],
   "license": "MIT",
-  "licensesUrl": "https://github.com/okhotnikov/RapidoPlay_UnityAsset/blob/main/LICENSE.md",
-  "changelogUrl": "https://github.com/okhotnikov/RapidoPlay_UnityAsset/releases",
-  "documentationUrl": "https://github.com/okhotnikov/RapidoPlay_UnityAsset"
+  "licensesUrl": "https://github.com/okhotnikov/RapidoPlay/blob/main/LICENSE.md",
+  "changelogUrl": "https://github.com/okhotnikov/RapidoPlay/releases",
+  "documentationUrl": "https://github.com/okhotnikov/RapidoPlay"
 }
