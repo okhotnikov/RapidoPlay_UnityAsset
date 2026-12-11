@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [1.1.1](https://github.com/okhotnikov/RapidoPlay/compare/v1.1.0...v1.1.1) (2026-12-11)
 
 - The scene picker now labels single and additive opening as **Open alone** and **Add to open scenes**. Loaded scenes show **Already open**. Each row has a larger, labeled favorite toggle.
 

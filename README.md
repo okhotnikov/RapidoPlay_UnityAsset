@@ -21,7 +21,7 @@ The [Unity compatibility review](docs/unity-compatibility-review.md) records the
 
 To install a specific release, append its tag:
 
-`https://github.com/okhotnikov/RapidoPlay.git#v1.1.0`
+`https://github.com/okhotnikov/RapidoPlay.git#v1.1.1`
 
 You can also download the `com.eokhotnikov.rapidoplay-*.tgz` archive from a GitHub Release and use **Add package from tarball...**.
 
@@ -87,13 +87,13 @@ RapidoPlay follows the same release flow as MyLocalization. Prepare the version 
 
 ```bash
 ./scripts~/prepare-release.sh patch
-# or: ./scripts~/prepare-release.sh 1.1.0
+# or: ./scripts~/prepare-release.sh 1.1.1
 ```
 
 Review the generated commit and tag, then push them together:
 
 ```bash
-git push origin main v1.1.0
+git push origin main v1.1.1
 ```
 
 The tag workflow verifies that the tag matches `package.json`, builds a Unity-compatible `.tgz`, and publishes a GitHub Release with generated release notes.
