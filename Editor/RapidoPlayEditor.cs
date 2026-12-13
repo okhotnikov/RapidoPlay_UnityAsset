@@ -42,7 +42,7 @@ namespace RapidoPlay
                 if (string.IsNullOrEmpty(guid))
                     return string.Empty;
 
-                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var path = SceneCatalog.ResolvePath(guid);
                 if (!string.IsNullOrEmpty(path) && AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
                     return path;
 
@@ -145,7 +145,14 @@ namespace RapidoPlay
                 return;
             }
 
-            StartFromScene(scene.path);
+            var path = SceneCatalog.ResolvePath(scene.guid.ToString());
+            if (string.IsNullOrEmpty(path))
+            {
+                EditorUtility.DisplayDialog("Scene Asset Missing",
+                    $"The first enabled scene could not be found.\n{scene.path}", "OK");
+                return;
+            }
+            StartFromScene(path);
         }
 
         public static void SelectScene(string path) => TrySelectScene(path);
@@ -234,9 +241,7 @@ namespace RapidoPlay
                 return;
 
             var previousGuid = SessionState.GetString(PreviousStartSceneGuidKey, string.Empty);
-            var previousPath = string.IsNullOrEmpty(previousGuid)
-                ? string.Empty
-                : AssetDatabase.GUIDToAssetPath(previousGuid);
+            var previousPath = SceneCatalog.ResolvePath(previousGuid);
             var previousScene = string.IsNullOrEmpty(previousPath)
                 ? null
                 : AssetDatabase.LoadAssetAtPath<SceneAsset>(previousPath);

@@ -25,10 +25,24 @@ namespace RapidoPlay
         internal string Directory { get; }
         internal int BuildIndex { get; }
         internal bool IsMissing { get; }
+
+        // A cached path may now belong to a different scene, even during a single click.
+        internal string ResolvePath() => IsMissing ? string.Empty : SceneCatalog.ResolvePath(Guid);
     }
 
     internal static class SceneCatalog
     {
+        internal static string ResolvePath(string guid)
+        {
+            if (string.IsNullOrEmpty(guid))
+                return string.Empty;
+            // Unity may still return the last known path of a deleted asset.
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            return !string.IsNullOrEmpty(path) && string.Equals(guid,
+                AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets),
+                StringComparison.OrdinalIgnoreCase) ? path : string.Empty;
+        }
+
         internal static bool MatchesSearch(string path, string query) =>
             path.IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
 
@@ -46,7 +60,11 @@ namespace RapidoPlay
                 if (!buildIndices.ContainsKey(guid))
                     buildIndices.Add(guid, buildIndex);
                 if (scope == SceneScope.BuildProfile)
-                    entries.Add(new SceneEntry(guid, scene.path, buildIndex, AssetDatabase.LoadAssetAtPath<SceneAsset>(scene.path) == null));
+                {
+                    var path = ResolvePath(guid);
+                    var missing = string.IsNullOrEmpty(path) || AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null;
+                    entries.Add(new SceneEntry(guid, missing ? scene.path : path, buildIndex, missing));
+                }
                 buildIndex++;
             }
 
@@ -59,7 +77,7 @@ namespace RapidoPlay
                 : AssetDatabase.FindAssets("t:Scene", new[] { "Assets" });
             foreach (var guid in guids)
             {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var path = ResolvePath(guid);
                 if (string.IsNullOrEmpty(path) || AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null)
                     continue;
 

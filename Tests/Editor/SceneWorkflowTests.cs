@@ -4,6 +4,7 @@ namespace RapidoPlay.Tests
     using System.Linq;
     using NUnit.Framework;
     using UnityEditor;
+    using UnityEditor.SceneManagement;
 
     public sealed class SceneWorkflowTests
     {
@@ -107,6 +108,7 @@ namespace RapidoPlay.Tests
             history.Record(First);
             history.Record("invalid");
             history.Clear();
+            history.Clear();
 
             Assert.That(changes, Is.EqualTo(2));
         }
@@ -200,6 +202,46 @@ namespace RapidoPlay.Tests
         {
             Assert.That(ScenePickerNavigation.NextIndex(Array.Empty<SceneEntry>(), -1, 1), Is.EqualTo(-1));
             Assert.That(ScenePickerNavigation.NextIndex(new[] { new SceneEntry(First, "", 0, true) }, -1, -1), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void KeyboardTargetFollowsTheSceneWhenRowsMove()
+        {
+            var scenes = Entries();
+            Assert.That(ScenePickerNavigation.RestoreIndex(scenes, Third), Is.EqualTo(2));
+            Assert.That(ScenePickerNavigation.RestoreIndex(new[] { scenes[1], scenes[2] }, Third), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LostKeyboardTargetFallsBackToFirstAvailableScene()
+        {
+            var scenes = new[] { new SceneEntry(First, "", 0, true), Entries()[1] };
+            Assert.That(ScenePickerNavigation.RestoreIndex(scenes, First), Is.EqualTo(1));
+            Assert.That(ScenePickerNavigation.RestoreIndex(scenes, Third), Is.EqualTo(1));
+            Assert.That(ScenePickerNavigation.RestoreIndex(Array.Empty<SceneEntry>(), First), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void CachedEntryResolvesMovedSceneEvenWhenAnotherSceneReusesItsPath()
+        {
+            var path = AssetDatabase.GenerateUniqueAssetPath("Assets/RapidoPlayTest.unity");
+            var moved = AssetDatabase.GenerateUniqueAssetPath("Assets/RapidoPlayMoved.unity");
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            try
+            {
+                Assert.That(EditorSceneManager.SaveScene(scene, path, saveAsCopy: true), Is.True);
+                var entry = new SceneEntry(AssetDatabase.AssetPathToGUID(path), path, 0, false);
+                Assert.That(AssetDatabase.MoveAsset(path, moved), Is.Empty);
+                Assert.That(EditorSceneManager.SaveScene(scene, path, saveAsCopy: true), Is.True);
+                Assert.That(entry.ResolvePath(), Is.EqualTo(moved));
+                Assert.That(AssetDatabase.DeleteAsset(moved), Is.True);
+                Assert.That(entry.ResolvePath(), Is.Empty);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(path);
+                AssetDatabase.DeleteAsset(moved);
+            }
         }
 
         private static SceneEntry[] Entries() => new[]

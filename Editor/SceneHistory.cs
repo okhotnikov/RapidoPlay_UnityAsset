@@ -50,9 +50,11 @@ namespace RapidoPlay
 
         internal void Clear()
         {
+            var hadEntries = _guids.Count != 0;
             _guids.Clear();
             EditorPrefs.DeleteKey(_preferenceKey);
-            Changed?.Invoke();
+            if (hadEntries)
+                Changed?.Invoke();
         }
     }
 }

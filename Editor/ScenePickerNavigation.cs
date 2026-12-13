@@ -4,6 +4,17 @@ namespace RapidoPlay
 
     internal static class ScenePickerNavigation
     {
+        internal static int RestoreIndex(IReadOnlyList<SceneEntry> scenes, string targetGuid)
+        {
+            if (!string.IsNullOrEmpty(targetGuid))
+            {
+                for (var i = 0; i < scenes.Count; i++)
+                    if (!scenes[i].IsMissing && scenes[i].Guid == targetGuid)
+                        return i;
+            }
+            return NextIndex(scenes, -1, 1);
+        }
+
         internal static int NextIndex(IReadOnlyList<SceneEntry> scenes, int current, int direction)
         {
             if (scenes.Count == 0)

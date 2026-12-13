@@ -40,6 +40,7 @@ namespace RapidoPlay
         private string _currentScenePath;
         private bool _scenesDirty;
         private bool _filterDirty;
+        private bool _resetTarget;
         private bool _focusSearch = true;
         private string _searchText = string.Empty;
         private bool _favoritesOnly;
@@ -98,13 +99,13 @@ namespace RapidoPlay
             if (_scenesDirty)
             {
                 // Loading a scene refreshes the catalog. Keep the user's place if their row still matches.
-                var keepPosition = !_filterDirty && _cachedScope == _scope && _scope != SceneScope.Recent;
+                var keepPosition = !_resetTarget && _cachedScope == _scope;
                 CacheScenes();
                 FilterScenes(keepPosition);
                 _scenesDirty = false;
             }
             else if (_filterDirty)
-                FilterScenes();
+                FilterScenes(!_resetTarget);
 
             RefreshOpenScenes();
         }
@@ -155,17 +156,27 @@ namespace RapidoPlay
 
         private void FilterScenes(bool keepPosition = false)
         {
-            var previous = _visibleScenes;
+            var target = keepPosition && _keyboardIndex >= 0 && _keyboardIndex < _visibleScenes.Count
+                ? _visibleScenes[_keyboardIndex].Guid : null;
             _visibleScenes = SceneCatalog.Filter(_cachedScenes, _searchText, _favoritesOnly,
                 _favorites, _cachedScope == SceneScope.Recent);
             _filterDirty = false;
-            if (keepPosition && _keyboardIndex >= 0 && _keyboardIndex < _visibleScenes.Count
-                && _keyboardIndex < previous.Count && !_visibleScenes[_keyboardIndex].IsMissing
-                && previous[_keyboardIndex].Guid == _visibleScenes[_keyboardIndex].Guid)
+            _resetTarget = false;
+            var previous = _keyboardIndex;
+            _keyboardIndex = ScenePickerNavigation.RestoreIndex(_visibleScenes, target);
+            if (_keyboardIndex < 0 || target != _visibleScenes[_keyboardIndex].Guid)
+                _scrollPosition = Vector2.zero;
+            else if (previous == _keyboardIndex)
                 return;
+            RevealTarget();
+        }
 
-            _keyboardIndex = ScenePickerNavigation.NextIndex(_visibleScenes, -1, 1);
-            _scrollPosition = Vector2.zero;
+        private void RevealTarget()
+        {
+            if (_keyboardIndex < 0)
+                return;
+            var top = _keyboardIndex * (RowHeight + RowSpacing);
+            _scrollPosition.y = Mathf.Clamp(_scrollPosition.y, Mathf.Max(0f, top + RowHeight - _listViewportHeight), top);
         }
 
         private void DrawSearch()
@@ -198,12 +209,12 @@ namespace RapidoPlay
                 {
                     _searchText = string.Empty;
                     _focusSearch = true;
-                    _filterDirty = true;
+                    _resetTarget = _filterDirty = true;
                 }
 
                 _favoritesOnly = GUILayout.Toggle(_favoritesOnly, "Favorites only", GUI.skin.button, GUILayout.Width(100f), GUILayout.Height(24f));
                 if (EditorGUI.EndChangeCheck())
-                    _filterDirty = true;
+                    _resetTarget = _filterDirty = true;
                 GUILayout.Space(12f);
             }
 
@@ -231,16 +242,14 @@ namespace RapidoPlay
                     return true;
                 }
                 _searchText = string.Empty;
-                _filterDirty = true;
+                _resetTarget = _filterDirty = true;
                 _focusSearch = true;
             }
             else if (input.keyCode == KeyCode.DownArrow || input.keyCode == KeyCode.UpArrow)
             {
                 _keyboardIndex = ScenePickerNavigation.NextIndex(_visibleScenes, _keyboardIndex,
                     input.keyCode == KeyCode.DownArrow ? 1 : -1);
-                var top = _keyboardIndex * (RowHeight + RowSpacing);
-                if (_keyboardIndex >= 0)
-                    _scrollPosition.y = Mathf.Clamp(_scrollPosition.y, Mathf.Max(0f, top + RowHeight - _listViewportHeight), top);
+                RevealTarget();
                 input.Use();
                 HostWindow.Repaint();
             }
@@ -256,7 +265,7 @@ namespace RapidoPlay
 
                 if (input.alt || input.shift)
                 {
-                    if (SceneActions.TryOpen(scene.Path, input.alt))
+                    if (SceneActions.TryOpen(scene.ResolvePath(), input.alt))
                     {
                         if (!input.alt)
                         {
@@ -266,7 +275,7 @@ namespace RapidoPlay
                         InvalidateScenes();
                     }
                 }
-                else if (RapidoPlayEditor.TrySelectScene(scene.Path))
+                else if (RapidoPlayEditor.TrySelectScene(scene.ResolvePath()))
                 {
                     HostWindow.Close();
                     return true;
@@ -371,17 +380,17 @@ namespace RapidoPlay
             DrawFavorite(favoriteRect, scene);
             using (new EditorGUI.DisabledScope(scene.IsMissing))
             {
-                if (GUI.Button(details, GUIContent.none, GUIStyle.none) && RapidoPlayEditor.TrySelectScene(scene.Path))
+                if (GUI.Button(details, GUIContent.none, GUIStyle.none) && RapidoPlayEditor.TrySelectScene(scene.ResolvePath()))
                     HostWindow.Close();
 
                 using (new EditorGUI.DisabledScope(!SceneActions.CanOpen))
                 {
                     if (GUI.Button(openRect, OpenAlone, _openButton))
-                        OpenScene(scene.Path, false);
+                        OpenScene(scene.ResolvePath(), false);
                     using (new EditorGUI.DisabledScope(isOpen))
                     {
                         if (GUI.Button(addRect, isOpen ? AlreadyOpen : OpenAlongside, _addButton))
-                            OpenScene(scene.Path, true);
+                            OpenScene(scene.ResolvePath(), true);
                     }
                 }
             }
