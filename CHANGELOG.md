@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keep picker actions tied to the original scene when assets move, disappear or reuse a path. Preserve the keyboard target across list reordering.
+- Show the Play target below the list, make the utility window resizable and provide a single action to clear filters when no rows match.
+- Show **Clear Recent** only in Recent. Clearing an empty history no longer triggers a catalog refresh.
+
 ## [1.1.1](https://github.com/okhotnikov/RapidoPlay/compare/v1.1.0...v1.1.1) (2026-12-11)
 
 - The scene picker now labels single and additive opening as **Open alone** and **Add to open scenes**. Loaded scenes show **Already open**. Each row has a larger, labeled favorite toggle.

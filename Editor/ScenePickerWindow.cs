@@ -19,9 +19,8 @@ namespace RapidoPlay
         private void OnEnable()
         {
             _content = new ScenePopupContent(this);
-            minSize = _content.GetWindowSize();
-            maxSize = minSize;
-            wantsMouseMove = true;
+            minSize = new Vector2(560, 320);
+            maxSize = new Vector2(4000, 4000);
             _content.OnOpen();
         }
 
