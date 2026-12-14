@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Restore Unity scene icons, enlarge the picker controls and animate hover and tab changes. The toolbar now distinguishes Play from Stop by shape and color.
 - Keep picker actions tied to the original scene when assets move, disappear or reuse a path. Preserve the keyboard target across list reordering.
 - Show the Play target below the list, make the utility window resizable and provide a single action to clear filters when no rows match.
 - Show **Clear Recent** only in Recent. Clearing an empty history no longer triggers a catalog refresh.

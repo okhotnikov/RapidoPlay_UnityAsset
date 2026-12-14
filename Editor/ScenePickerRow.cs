@@ -2,131 +2,120 @@ namespace RapidoPlay
 {
     using UnityEditor;
     using UnityEngine;
+    using static ScenePickerUI;
 
     internal enum SceneRowAction { None, Favorite, Select, Open, Add }
 
-    // Created on first OnGUI, after the editor skin is ready.
     internal sealed class ScenePickerRow
     {
-        internal const float Height = 46f;
-        private static readonly GUIContent OpenAlone = new("Open alone", "Open only this scene (Shift+Enter). Unity prompts to save changes.");
-        private static readonly GUIContent OpenAlongside = new("Add to open scenes", "Keep the active scene and Play target (Alt+Enter).");
+        internal const float Height = 60f;
+        private readonly GUIContent _openAlone = new(" Open alone", EditorGUIUtility.IconContent("SceneAsset Icon").image,
+            "Open only this scene (Shift+Enter). Unity prompts to save changes.");
+        private static readonly GUIContent OpenAlongside = new("+  Add to open scenes", "Keep the active scene and Play target (Alt+Enter).");
         private static readonly GUIContent AlreadyOpen = new("Already open", "This scene is loaded in the Hierarchy.");
-        private readonly GUIStyle _name = new(EditorStyles.boldLabel) { clipping = TextClipping.Ellipsis };
-        private readonly GUIStyle _path = new(EditorStyles.miniLabel) { clipping = TextClipping.Ellipsis };
-        private readonly GUIStyle _status = new(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleRight };
-        private readonly GUIStyle _play = new(EditorStyles.miniBoldLabel)
-        {
-            alignment = TextAnchor.MiddleRight, normal = { textColor = Accent }
-        };
-        private readonly GUIStyle _caption = new(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter };
-        private readonly GUIStyle _star = new(EditorStyles.label)
-        {
-            alignment = TextAnchor.MiddleCenter, fontSize = 19, padding = new RectOffset()
-        };
-        private readonly GUIStyle _left = new(EditorStyles.miniButtonLeft) { fixedHeight = 0, fontSize = 12 };
-        private readonly GUIStyle _right = new(EditorStyles.miniButtonRight) { fixedHeight = 0, fontSize = 12 };
+        private static readonly GUIContent AddStar = new("☆", "Add to favorites");
+        private static readonly GUIContent RemoveStar = new("★", "Remove from favorites");
+        private readonly GUIStyle _star = Label(23, Secondary, false, TextAnchor.MiddleCenter);
+        private readonly GUIStyle _saved = Label(23, Gold, false, TextAnchor.MiddleCenter);
+        private readonly GUIStyle _caption = Label(10, Secondary, false, TextAnchor.MiddleCenter);
+        private readonly GUIStyle _status = Label(11, Secondary, true, TextAnchor.MiddleCenter);
+        private readonly GUIStyle _play = Label(11, Accent, true, TextAnchor.MiddleCenter);
+        private readonly GUIStyle _active = Label(11, Success, true, TextAnchor.MiddleCenter);
+        private readonly ScenePickerUI _ui;
 
-        private static Color Accent => EditorGUIUtility.isProSkin
-            ? new Color(0.45f, 0.75f, 1f) : new Color(0.05f, 0.29f, 0.57f);
+        internal ScenePickerRow(ScenePickerUI ui) => _ui = ui;
 
-        internal static void DrawSeparator(Rect rect)
-        {
-            var ink = EditorGUIUtility.isProSkin ? Color.white : Color.black;
-            ink.a = 0.12f;
-            EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 1f), ink);
-        }
-
-        internal SceneRowAction Draw(Rect row, SceneEntry scene, bool favorite, bool active, bool loaded,
+        internal SceneRowAction Draw(Rect row, int index, SceneEntry scene, bool favorite, bool active, bool loaded,
             bool selected, bool focused, bool canOpen)
         {
-            var star = new Rect(row.x + 4, row.y + 3, 64, Height - 6);
-            var add = new Rect(row.xMax - 144, row.y + 10, 136, 26);
-            var open = new Rect(add.x - 84, add.y, 84, add.height);
-            var details = Rect.MinMaxRect(star.xMax + 4, row.y + 3, open.x - 8, row.yMax - 3);
+            var id = 100 + index * 4;
+            var star = new Rect(row.x + 4, row.y + 4, 60, Height - 8);
+            var add = new Rect(row.xMax - 178, row.y + 11, 166, 38);
+            var open = new Rect(add.x - 128, add.y, 120, add.height);
+            var details = Rect.MinMaxRect(star.xMax + 8, row.y + 3, open.x - 12, row.yMax - 3);
 
-            DrawBackground(row, selected, focused);
-            var action = DrawFavorite(star, scene, favorite) ? SceneRowAction.Favorite : SceneRowAction.None;
+            var hover = scene.IsMissing ? 0 : _ui.Hover(details, id);
+            DrawBackground(row, selected, focused, hover);
+            var action = DrawFavorite(star, id + 1, scene, favorite) ? SceneRowAction.Favorite : SceneRowAction.None;
             using (new EditorGUI.DisabledScope(scene.IsMissing))
             {
                 if (GUI.Button(details, GUIContent.none, GUIStyle.none))
                     action = SceneRowAction.Select;
-                if (GUI.enabled)
-                    EditorGUIUtility.AddCursorRect(details, MouseCursor.Link);
-
                 using (new EditorGUI.DisabledScope(!canOpen))
                 {
-                    if (GUI.Button(open, OpenAlone, _left))
+                    if (_ui.Button(open, id + 2, _openAlone))
                         action = SceneRowAction.Open;
                     using (new EditorGUI.DisabledScope(loaded))
-                        if (GUI.Button(add, loaded ? AlreadyOpen : OpenAlongside, _right))
+                        if (_ui.Button(add, id + 3, loaded ? AlreadyOpen : OpenAlongside, true))
                             action = SceneRowAction.Add;
                 }
             }
-
-            DrawDetails(details, scene, active, loaded, selected);
+            if (Event.current.type == EventType.Repaint)
+                DrawDetails(details, scene, active, loaded, selected);
             return action;
         }
 
         private void DrawDetails(Rect rect, SceneEntry scene, bool active, bool loaded, bool selected)
         {
-            var name = new Rect(rect.x, rect.y, rect.width, 21);
+            var name = new Rect(rect.x, rect.y + 5, rect.width, 24);
+            var path = new Rect(rect.x, name.yMax, rect.width, 20);
             var status = scene.IsMissing ? "MISSING" : active ? "ACTIVE" : loaded ? "OPEN" : "";
             if (selected)
                 status = status.Length == 0 ? "PLAY" : status + " · PLAY";
             if (status.Length > 0)
             {
-                var label = new GUIContent(status);
-                var width = _status.CalcSize(label).x;
-                GUI.Label(new Rect(name.xMax - width, name.y, width, name.height), label, selected ? _play : _status);
-                name.xMax -= width + 8;
+                var width = selected && loaded ? 98 : scene.IsMissing || active ? 64 : 48;
+                var style = selected ? _play : active ? _active : _status;
+                var compact = rect.width < 210;
+                var badge = new Rect(rect.xMax - width, compact ? path.y : name.y + 2, width, 20);
+                var tint = style.normal.textColor;
+                tint.a = 0.12f;
+                Fill(badge, tint, 4);
+                GUI.Label(badge, status, style);
+                if (compact)
+                    path.xMax = badge.x - 4;
+                else
+                    name.xMax = badge.x - 6;
             }
 
             var title = string.IsNullOrEmpty(scene.Name) ? "Missing scene" : scene.Name;
             var hint = scene.IsMissing ? scene.Path : $"Set Play target (Enter)\n{scene.Path}";
-            GUI.Label(name, new GUIContent(title, hint), _name);
+            GUI.Label(name, new GUIContent(title, hint), _ui.Title);
             var index = scene.BuildIndex >= 0 ? $"#{scene.BuildIndex}" : "—";
             var indexHint = scene.BuildIndex >= 0 ? "Build index" : "Outside the active Build Profile";
-            var path = new Rect(rect.x, name.yMax, rect.width, 17);
-            GUI.Label(path, new GUIContent($"{index}   {scene.Directory}", $"{indexHint}\n{scene.Path}"), _path);
+            GUI.Label(path, new GUIContent($"{index}    {scene.Directory}", $"{indexHint}\n{scene.Path}"), _ui.Caption);
         }
 
-        private bool DrawFavorite(Rect rect, SceneEntry scene, bool saved)
+        private bool DrawFavorite(Rect rect, int id, SceneEntry scene, bool saved)
         {
             using (new EditorGUI.DisabledScope(scene.IsMissing && !saved))
             {
                 var clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
-                var hint = saved ? "Remove from favorites" : "Add to favorites";
-                var original = GUI.contentColor;
-                if (saved)
-                    GUI.contentColor = EditorGUIUtility.isProSkin ? new Color(1f, 0.84f, 0.45f) : new Color(0.52f, 0.32f, 0.05f);
-                GUI.Label(new Rect(rect.x, rect.y, rect.width, 24), new GUIContent(saved ? "★" : "☆", hint), _star);
-                GUI.contentColor = original;
-                GUI.Label(new Rect(rect.x, rect.y + 23, rect.width, 16), new GUIContent(saved ? "Favorited" : "Favorite", hint), _caption);
-                if (GUI.enabled)
-                    EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
+                if (Event.current.type != EventType.Repaint)
+                    return clicked;
+                var hover = _ui.Hover(rect, id);
+                if (hover > 0)
+                    Fill(rect, new Color(Gold.r, Gold.g, Gold.b, 0.1f * hover), 7);
+                var glyph = saved ? _saved : _star;
+                glyph.fontSize = 23 + Mathf.RoundToInt(hover * 4);
+                GUI.Label(new Rect(rect.x, rect.y + 1, rect.width, 31), saved ? RemoveStar : AddStar, glyph);
+                GUI.Label(new Rect(rect.x, rect.y + 31, rect.width, 16), saved ? "Favorited" : "Favorite", _caption);
                 return clicked;
             }
         }
 
-        private static void DrawBackground(Rect row, bool selected, bool focused)
+        private static void DrawBackground(Rect row, bool selected, bool focused, float hover)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
 
-            var fill = selected ? Accent : EditorGUIUtility.isProSkin ? Color.white : Color.black;
-            fill.a = (selected ? 0.1f : 0f) + (row.Contains(Event.current.mousePosition) ? 0.07f : 0f);
-            EditorGUI.DrawRect(row, fill);
-            DrawSeparator(row);
+            var fill = Color.Lerp(Surface, Accent, (selected ? 0.13f : 0f) + hover * 0.08f);
+            Fill(row, fill);
+            Fill(new Rect(row.x + 12, row.yMax - 1, row.width - 24, 1), Border);
             if (selected)
-                EditorGUI.DrawRect(new Rect(row.x, row.y + 4, 3, row.height - 8), Accent);
-            if (!focused)
-                return;
-
-            EditorGUI.DrawRect(new Rect(row.x, row.y, row.width, 1), Accent);
-            EditorGUI.DrawRect(new Rect(row.x, row.yMax - 1, row.width, 1), Accent);
-            EditorGUI.DrawRect(new Rect(row.x, row.y, 1, row.height), Accent);
-            EditorGUI.DrawRect(new Rect(row.xMax - 1, row.y, 1, row.height), Accent);
+                Fill(new Rect(row.x, row.y + 7, 4, row.height - 14), Accent, 2);
+            if (focused)
+                Fill(new Rect(row.x, row.y, row.width, row.height - 1), Accent, 7, 1);
         }
     }
 }

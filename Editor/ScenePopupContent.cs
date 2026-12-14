@@ -5,18 +5,24 @@ namespace RapidoPlay
     using UnityEditor;
     using UnityEngine;
     using UnityEngine.SceneManagement;
+    using static ScenePickerUI;
 
     public sealed class ScenePopupContent : PopupWindowContent
     {
-        private const float WindowWidth = 600f;
-        private const float WindowHeight = 500f;
-        private const float HeaderHeight = 72f;
-        private const float FooterHeight = 60f;
-        private const float Margin = 12f;
+        private const float WindowWidth = 720f;
+        private const float WindowHeight = 612f;
+        private const float HeaderHeight = 104f;
+        private const float FooterHeight = 88f;
+        private const float Margin = 16f;
         private const string SearchControlName = "RapidoPlay.SceneSearch";
 
         private static readonly string[] ScopeLabels = { "Build Profile", "All Scenes", "Recent" };
         private static readonly GUIContent ClearSearch = new("×", "Clear search (Esc)");
+        private static readonly GUIContent ShowFavorites = new("☆  Favorites only", "Show only saved scenes in this list");
+        private static readonly GUIContent AllFavorites = new("★  Favorites only", "Show all scenes in this list");
+        private static readonly GUIContent Profiles = new("Build Profiles…");
+        private static readonly GUIContent ClearHistory = new("Clear Recent");
+        private static readonly GUIContent ClearFilters = new("Clear filters");
         private List<SceneEntry> _cachedScenes = new();
         private List<SceneEntry> _visibleScenes = new();
         private readonly EditorWindow _hostWindow;
@@ -27,7 +33,10 @@ namespace RapidoPlay
         private ScenePickerRow _row;
         private GUIStyle _searchStyle;
         private GUIStyle _countStyle;
-        private GUIStyle _targetStyle;
+        private GUIStyle _tabStyle;
+        private GUIStyle _activeTabStyle;
+        private Texture _unityLogo;
+        private ScenePickerUI _ui;
         private string _currentScenePath;
         private bool _scenesDirty;
         private bool _filterDirty;
@@ -47,7 +56,10 @@ namespace RapidoPlay
         public override void OnOpen()
         {
             if (HostWindow != null)
+            {
                 HostWindow.wantsMouseMove = true;
+                HostWindow.wantsMouseEnterLeaveWindow = true;
+            }
             _favorites = RapidoPlayEditor.Favorites;
             CacheScenes();
             FilterScenes();
@@ -137,6 +149,14 @@ namespace RapidoPlay
             if (HandleKeyboard())
                 return;
 
+            var type = Event.current.type;
+            if (type == EventType.MouseLeaveWindow)
+                _ui.PointerInside = false;
+            else if (type == EventType.MouseEnterWindow || type == EventType.MouseMove)
+                _ui.PointerInside = true;
+            if (type == EventType.Repaint)
+                _ui.Motion.BeginFrame(EditorApplication.timeSinceStartup, (int)_scope);
+            Fill(rect, Surface);
             DrawHeader(rect);
             var selected = RapidoPlayEditor.SelectedScenePath;
             if (_visibleScenes.Count == 0)
@@ -145,7 +165,8 @@ namespace RapidoPlay
                 return;
             DrawFooter(rect, selected);
 
-            if (_scenesDirty || _filterDirty || Event.current.type == EventType.MouseMove)
+            if (_scenesDirty || _filterDirty || type == EventType.MouseMove || type == EventType.MouseLeaveWindow
+                || (type == EventType.Repaint && _ui.Motion.Animating))
                 HostWindow?.Repaint();
         }
 
@@ -184,41 +205,61 @@ namespace RapidoPlay
         {
             if (_row != null)
                 return;
-            _row = new ScenePickerRow();
-            _searchStyle = new GUIStyle(EditorStyles.toolbarSearchField) { fixedHeight = 0, alignment = TextAnchor.MiddleLeft };
-            _countStyle = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight };
-            _targetStyle = new GUIStyle(EditorStyles.boldLabel) { clipping = TextClipping.Ellipsis };
+            _ui = new ScenePickerUI();
+            _row = new ScenePickerRow(_ui);
+            _searchStyle = new GUIStyle(_ui.Body)
+            {
+                fontSize = 14, padding = new RectOffset(36, 8, 0, 0), clipping = TextClipping.Clip
+            };
+            _countStyle = Label(12, Secondary, false, TextAnchor.MiddleRight);
+            _tabStyle = Label(13, Secondary, true, TextAnchor.MiddleCenter);
+            _activeTabStyle = Label(13, Accent, true, TextAnchor.MiddleCenter);
+            _unityLogo = EditorGUIUtility.IconContent("UnityLogo").image;
         }
 
         private void DrawHeader(Rect rect)
         {
-            var search = new Rect(rect.x + Margin, rect.y + 10, rect.width - 2 * Margin - 116, 22);
-            var clear = new Rect(search.xMax - 24, search.y, 24, search.height);
+            Fill(new Rect(rect.x, rect.y, rect.width, HeaderHeight), Panel);
+            var search = new Rect(rect.x + Margin, rect.y + 14, rect.width - 2 * Margin - 168, 38);
+            var clear = new Rect(search.xMax - 35, search.y + 3, 32, 32);
             var hasQuery = _searchText.Length > 0;
-            if (hasQuery)
-                search.xMax = clear.x - 4;
-            GUI.SetNextControlName(SearchControlName);
-            var query = EditorGUI.TextField(search, _searchText, _searchStyle);
-            if (query.Length == 0 && Event.current.type == EventType.Repaint)
+            Fill(search, Surface, 7);
+            Fill(search, GUI.GetNameOfFocusedControl() == SearchControlName ? Accent : Border, 7, 1);
+            if (Event.current.type == EventType.Repaint)
             {
-                var hint = search;
-                hint.xMin += _searchStyle.padding.left;
-                GUI.Label(hint, "Search scenes by name or path", EditorStyles.miniLabel);
+                var lens = new Rect(search.x + 12, search.y + 11, 13, 13);
+                Fill(lens, Secondary, 6.5f, 1.6f);
+                var matrix = GUI.matrix;
+                var handle = new Rect(lens.xMax - 2, lens.yMax - 3, 6, 2);
+                GUIUtility.RotateAroundPivot(45, new Vector2(handle.x, handle.center.y));
+                Fill(handle, Secondary, 1);
+                GUI.matrix = matrix;
             }
+            var field = search;
+            if (hasQuery)
+                field.xMax = clear.x;
+            GUI.SetNextControlName(SearchControlName);
+            var query = EditorGUI.TextField(field, _searchText, _searchStyle);
+            if (query.Length == 0 && Event.current.type == EventType.Repaint)
+                GUI.Label(new Rect(field.x + 36, field.y, field.width - 42, field.height), "Search scenes by name or path", _ui.Caption);
 
             using (new EditorGUI.DisabledScope(!hasQuery))
             {
-                if (GUI.Button(clear, hasQuery ? ClearSearch : GUIContent.none, hasQuery ? GUI.skin.button : GUIStyle.none))
+                if (GUI.Button(clear, GUIContent.none, GUIStyle.none))
                 {
                     query = string.Empty;
                     _focusSearch = true;
                 }
+                if (hasQuery)
+                    GUI.Label(clear, ClearSearch, _ui.Hover(clear, 1) > 0 ? _activeTabStyle : _tabStyle);
             }
-            var favorites = GUI.Toggle(new Rect(clear.xMax + 12, search.y + 2, 104, 18), _favoritesOnly, "Favorites only");
-            if (query != _searchText || favorites != _favoritesOnly)
+            var favoriteRect = new Rect(search.xMax + 12, search.y, 156, 38);
+            var toggle = _ui.Button(favoriteRect, 2, _favoritesOnly ? AllFavorites : ShowFavorites, _favoritesOnly);
+            if (query != _searchText || toggle)
             {
                 _searchText = query;
-                _favoritesOnly = favorites;
+                if (toggle)
+                    _favoritesOnly = !_favoritesOnly;
                 _resetTarget = _filterDirty = true;
             }
             if (_focusSearch && Event.current.type == EventType.Repaint)
@@ -227,18 +268,25 @@ namespace RapidoPlay
                 _focusSearch = false;
             }
 
-            var tabs = new Rect(search.x, rect.y + 40, clear.xMax - search.x, 24);
-            var scope = (SceneScope)GUI.Toolbar(tabs, (int)_scope, ScopeLabels);
-            if (scope != _scope)
+            var tab = new Rect(search.x, rect.y + 60, 120, 44);
+            Fill(new Rect(rect.x, tab.yMax - 1, rect.width, 1), Border);
+            for (var i = 0; i < ScopeLabels.Length; i++)
             {
-                _scope = scope;
-                InvalidateScenes();
+                tab.x = search.x + i * tab.width;
+                if (GUI.Button(tab, GUIContent.none, GUIStyle.none) && i != (int)_scope)
+                {
+                    _scope = (SceneScope)i;
+                    InvalidateScenes();
+                }
+                var hover = _ui.Hover(tab, 3 + i);
+                Fill(new Rect(tab.x + 2, tab.y, tab.width - 4, 38), Color.Lerp(Panel, Accent, hover * 0.08f), 6);
+                GUI.Label(tab, ScopeLabels[i], i == (int)_scope ? _activeTabStyle : _tabStyle);
             }
-
+            Fill(new Rect(search.x + tab.width * _ui.Motion.TabPosition, tab.yMax - 3, tab.width, 3), Accent, 1);
             var count = _visibleScenes.Count == _cachedScenes.Count
                 ? (_visibleScenes.Count == 1 ? "1 scene" : $"{_visibleScenes.Count} scenes")
                 : $"{_visibleScenes.Count} of {_cachedScenes.Count}";
-            GUI.Label(new Rect(tabs.xMax + 4, tabs.y, 112, tabs.height), count, _countStyle);
+            GUI.Label(new Rect(tab.xMax, tab.y, favoriteRect.xMax - tab.xMax, tab.height), count, _countStyle);
         }
 
         private bool HandleKeyboard()
@@ -288,15 +336,26 @@ namespace RapidoPlay
             var action = SceneRowAction.None;
             var target = default(SceneEntry);
             var canOpen = SceneActions.CanOpen;
+            var pointerInside = _ui.PointerInside;
+            _ui.PointerInside &= viewport.Contains(Event.current.mousePosition);
             _scrollPosition = GUI.BeginScrollView(viewport, _scrollPosition, new Rect(0, 0, width, height));
             try
             {
-                for (var i = 0; i < _visibleScenes.Count; i++)
+                // Only paint visible rows during transitions. Keep the complete control order
+                // for input so scrolling during a press cannot redirect the release.
+                var start = 0;
+                var end = _visibleScenes.Count;
+                if (Event.current.type == EventType.Repaint)
+                {
+                    start = Mathf.Max(0, Mathf.FloorToInt(_scrollPosition.y / ScenePickerRow.Height));
+                    end = Mathf.Min(end, Mathf.CeilToInt((_scrollPosition.y + viewport.height) / ScenePickerRow.Height));
+                }
+                for (var i = start; i < end; i++)
                 {
                     var scene = _visibleScenes[i];
-                    var row = new Rect(4, i * ScenePickerRow.Height, width - 8, ScenePickerRow.Height);
+                    var row = new Rect(6, i * ScenePickerRow.Height, width - 12, ScenePickerRow.Height);
                     var loaded = !scene.IsMissing && _openScenePaths.Contains(scene.Path);
-                    var clicked = _row.Draw(row, scene, _favorites.Contains(scene.Guid),
+                    var clicked = _row.Draw(row, i, scene, _favorites.Contains(scene.Guid),
                         loaded && scene.Path == _currentScenePath, loaded, !scene.IsMissing && scene.Path == selected,
                         i == _keyboardIndex, canOpen);
                     if (clicked == SceneRowAction.None)
@@ -308,6 +367,7 @@ namespace RapidoPlay
             finally
             {
                 GUI.EndScrollView();
+                _ui.PointerInside = pointerInside;
             }
             return action != SceneRowAction.None && Execute(target, action);
         }
@@ -359,7 +419,6 @@ namespace RapidoPlay
 
         private void DrawEmptyState(Rect area)
         {
-            ScenePickerRow.DrawSeparator(area);
             var filtered = _cachedScenes.Count != 0;
             var title = filtered ? (_favoritesOnly ? "No matching favorites" : "No matching scenes")
                 : _cachedScope == SceneScope.Recent ? "No recent scenes"
@@ -369,9 +428,9 @@ namespace RapidoPlay
                 : _cachedScope == SceneScope.AllProject ? "Save a scene in the Assets folder to see it here."
                 : "Enable scenes in Build Profiles or browse All Scenes.";
             var top = area.center.y - (filtered ? 40 : 22);
-            GUI.Label(new Rect(area.x + Margin, top, area.width - 2 * Margin, 20), title, EditorStyles.boldLabel);
-            GUI.Label(new Rect(area.x + Margin, top + 22, area.width - 2 * Margin, 20), hint);
-            if (filtered && GUI.Button(new Rect(area.x + Margin, top + 50, 104, 24), "Clear filters"))
+            GUI.Label(new Rect(area.x + Margin, top, area.width - 2 * Margin, 20), title, _ui.Title);
+            GUI.Label(new Rect(area.x + Margin, top + 22, area.width - 2 * Margin, 20), hint, _ui.Body);
+            if (filtered && _ui.Button(new Rect(area.x + Margin, top + 50, 130, 38), 6, ClearFilters, true))
             {
                 _searchText = string.Empty;
                 _favoritesOnly = false;
@@ -382,28 +441,33 @@ namespace RapidoPlay
         private void DrawFooter(Rect rect, string selected)
         {
             var y = rect.yMax - FooterHeight;
-            ScenePickerRow.DrawSeparator(new Rect(rect.x, y, rect.width, 1));
-            var profiles = new Rect(rect.xMax - Margin - 124, y + 8, 124, 22);
-            if (GUI.Button(profiles, "Build Profiles…"))
+            Fill(new Rect(rect.x, y, rect.width, FooterHeight), Panel);
+            Fill(new Rect(rect.x, y, rect.width, 1), Border);
+            var profiles = new Rect(rect.xMax - Margin - 148, y + 12, 148, 38);
+            if (_ui.Button(profiles, 7, Profiles))
                 RapidoPlayEditor.OpenBuildProfiles();
-            var right = profiles.x - 8;
+            var right = profiles.x - 10;
             if (_cachedScope == SceneScope.Recent)
             {
-                right -= 96;
+                right -= 116;
                 using (new EditorGUI.DisabledScope(RapidoPlayEditor.History.Guids.Count == 0))
-                    if (GUI.Button(new Rect(right, profiles.y, 96, 22), "Clear Recent"))
+                    if (_ui.Button(new Rect(right, profiles.y, 116, 38), 8, ClearHistory))
                         RapidoPlayEditor.History.Clear();
-                right -= 8;
+                right -= 10;
             }
 
             var x = rect.x + Margin;
-            GUI.Label(new Rect(x, profiles.y, 68, 22), "Play target", EditorStyles.miniLabel);
-            var name = string.IsNullOrEmpty(selected) ? "Click a scene name to select" : System.IO.Path.GetFileNameWithoutExtension(selected);
-            GUI.Label(new Rect(x + 68, profiles.y, right - x - 68, 22), new GUIContent(name, selected), _targetStyle);
-            var hint = SceneActions.CanOpen
-                ? "↑ ↓  Navigate       Enter  Set Play target       Shift+Enter  Open alone       Alt+Enter  Add to open scenes"
-                : "Scene opening is unavailable during Play Mode, transitions, compilation or import.";
-            GUI.Label(new Rect(x, y + 34, rect.width - 2 * Margin, 20), hint, EditorStyles.miniLabel);
+            if (_unityLogo != null)
+                GUI.DrawTexture(new Rect(x, y + 15, 32, 32), _unityLogo, ScaleMode.ScaleToFit);
+            var name = string.IsNullOrEmpty(selected) ? "Select a scene" : System.IO.Path.GetFileNameWithoutExtension(selected);
+            GUI.Label(new Rect(x + 44, y + 10, right - x - 44, 17), "PLAY TARGET", _ui.Small);
+            GUI.Label(new Rect(x + 44, y + 27, right - x - 44, 24), new GUIContent(name, selected), _ui.Title);
+            var hint = rect.width < 650
+                ? "↑ ↓  Navigate     Enter  Set target     Shift+Enter  Open alone     Alt+Enter  Add"
+                : "↑ ↓   Navigate       Enter   Set Play target       Shift+Enter   Open alone       Alt+Enter   Add to open scenes";
+            if (!SceneActions.CanOpen)
+                hint = "Opening is unavailable during Play Mode, transitions, compilation or import.";
+            GUI.Label(new Rect(x, y + 58, rect.width - 2 * Margin, 20), hint, _ui.Caption);
         }
     }
 }

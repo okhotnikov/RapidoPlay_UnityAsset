@@ -107,4 +107,42 @@ namespace RapidoPlay.Tests
             Assert.That(EditorPrefs.HasKey(_firstProjectKey), Is.False);
         }
     }
+
+    public sealed class ScenePickerMotionTests
+    {
+        [Test]
+        public void HoverFadesInAndOutThenStopsRequestingFrames()
+        {
+            var motion = new ScenePickerMotion();
+            motion.BeginFrame(10, 0);
+            Assert.That(motion.Hover(1, true), Is.Zero);
+            Assert.That(motion.Animating, Is.True);
+            motion.BeginFrame(10.08, 0);
+            Assert.That(motion.Hover(1, true), Is.InRange(0.4f, 0.6f));
+            motion.BeginFrame(10.2, 0);
+            Assert.That(motion.Hover(1, true), Is.EqualTo(1));
+            Assert.That(motion.Animating, Is.False);
+            motion.Hover(1, false);
+            motion.BeginFrame(10.28, 0);
+            Assert.That(motion.Hover(1, false), Is.InRange(0.4f, 0.6f));
+            motion.BeginFrame(10.4, 0);
+            Assert.That(motion.Hover(1, false), Is.Zero);
+            Assert.That(motion.Animating, Is.False);
+        }
+
+        [Test]
+        public void ChangingTabsMidTransitionContinuesFromTheCurrentPosition()
+        {
+            var motion = new ScenePickerMotion();
+            motion.BeginFrame(1, 2);
+            motion.BeginFrame(1.08, 2);
+            var intermediate = motion.TabPosition;
+            Assert.That(intermediate, Is.InRange(0.9f, 1.1f));
+            motion.BeginFrame(1.09, 0);
+            Assert.That(motion.TabPosition, Is.EqualTo(intermediate));
+            motion.BeginFrame(1.30, 0);
+            Assert.That(motion.TabPosition, Is.Zero);
+            Assert.That(motion.Animating, Is.False);
+        }
+    }
 }

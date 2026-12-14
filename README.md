@@ -48,7 +48,7 @@ Custom toolbar elements can be shown or hidden by each Unity layout.
 - Click the star or its **Favorite** label to save a scene for this project. A filled star and **Favorited** mark saved scenes. Click again to remove one. **Favorites only** filters the current list and works with search. Build Profile and All Scenes show favorites first. Recent keeps its time order.
 - **Play Selected Scene** enters Play Mode from any selected scene, including scenes outside the active Build Profile. A `—` instead of a build index means the scene is not enabled in that profile. RapidoPlay does not add scenes to the build list.
 - **Play First Scene** enters Play Mode from build index `0`, meaning the first enabled scene in the active Build Profile.
-- Click either RapidoPlay play button while the Editor is playing to stop Play Mode.
+- The toolbar cube marks the selected scene and **1** marks the first enabled scene. During Play Mode both triangles become stop squares. Click either to stop.
 - **Open alone** opens the scene by itself, with Unity's save/cancel prompt for modified scenes. **Add to open scenes** loads it alongside the current scenes and keeps the active scene and Play Mode target. The picker stays open so you can add another. A loaded scene shows **Already open**.
 
 Recent records scene selection, successful opening, and successful entry into Play Mode through RapidoPlay. Reusing a scene moves it to the front without duplicates. Recent always stays in recency order, including when filtering favorites. **Clear Recent** appears in the Recent tab and clears only history. Missing assets are hidden from Recent; their GUIDs remain until cleared or evicted so an asset restored with the same GUID can reappear.
@@ -77,7 +77,7 @@ RapidoPlay temporarily overrides `EditorSceneManager.playModeStartScene` and res
 
 Editor tests are in `Tests/Editor`. In a consuming project with Unity Test Framework, add `"com.eokhotnikov.rapidoplay"` to the `testables` array in `Packages/manifest.json`, then use the Edit Mode tab of Test Runner. The tests cover search, favorites, history persistence/eviction, stable list ordering, and keyboard target navigation. They use temporary preference keys cleaned up after each test and do not enter Play Mode.
 
-On 2026-12-14, all 40 Edit Mode cases passed in a temporary Unity 6000.3.28f1 project with Test Framework 1.6.0. The suite includes a scene move, reuse of the old path and deletion of the original asset. The earlier compatibility review lists additional manual checks for Play Mode and Build Profiles.
+On 2026-12-14, all 42 Edit Mode cases passed in a temporary Unity 6000.3.28f1 project with Test Framework 1.6.0. The suite includes a scene move, reuse of the old path and deletion of the original asset. The earlier compatibility review lists additional manual checks for Play Mode and Build Profiles.
 
 The [feature research report](<reports/Новые функции RapidoPlay.md>) compares similar Asset Store and open-source tools and explains the four scene-workflow additions. Ideas were implemented with public Unity APIs; no third-party code or asset dependency was added.
 
