@@ -16,7 +16,7 @@ namespace RapidoPlay
         private static readonly GUIContent AddStar = new("☆", "Add to favorites");
         private static readonly GUIContent RemoveStar = new("★", "Remove from favorites");
         private readonly GUIStyle _star = Label(23, Secondary, false, TextAnchor.MiddleCenter);
-        private readonly GUIStyle _saved = Label(23, Gold, false, TextAnchor.MiddleCenter);
+        private readonly GUIStyle _saved = Label(23, Text, false, TextAnchor.MiddleCenter);
         private readonly GUIStyle _caption = Label(10, Secondary, false, TextAnchor.MiddleCenter);
         private readonly GUIStyle _status = Label(11, Secondary, true, TextAnchor.MiddleCenter);
         private readonly GUIStyle _play = Label(11, Accent, true, TextAnchor.MiddleCenter);
@@ -46,7 +46,7 @@ namespace RapidoPlay
                     if (_ui.Button(open, id + 2, _openAlone))
                         action = SceneRowAction.Open;
                     using (new EditorGUI.DisabledScope(loaded))
-                        if (_ui.Button(add, id + 3, loaded ? AlreadyOpen : OpenAlongside, true))
+                        if (_ui.Button(add, id + 3, loaded ? AlreadyOpen : OpenAlongside))
                             action = SceneRowAction.Add;
                 }
             }
@@ -95,7 +95,7 @@ namespace RapidoPlay
                     return clicked;
                 var hover = _ui.Hover(rect, id);
                 if (hover > 0)
-                    Fill(rect, new Color(Gold.r, Gold.g, Gold.b, 0.1f * hover), 7);
+                    Fill(rect, new Color(Text.r, Text.g, Text.b, 0.1f * hover), 7);
                 var glyph = saved ? _saved : _star;
                 glyph.fontSize = 23 + Mathf.RoundToInt(hover * 4);
                 GUI.Label(new Rect(rect.x, rect.y + 1, rect.width, 31), saved ? RemoveStar : AddStar, glyph);
@@ -109,11 +109,11 @@ namespace RapidoPlay
             if (Event.current.type != EventType.Repaint)
                 return;
 
-            var fill = Color.Lerp(Surface, Accent, (selected ? 0.13f : 0f) + hover * 0.08f);
+            var fill = Color.Lerp(Surface, Text, (selected ? 0.08f : 0f) + hover * 0.06f);
             Fill(row, fill);
             Fill(new Rect(row.x + 12, row.yMax - 1, row.width - 24, 1), Border);
             if (selected)
-                Fill(new Rect(row.x, row.y + 7, 4, row.height - 14), Accent, 2);
+                Fill(new Rect(row.x, row.y + 7, 4, row.height - 14), Text, 2);
             if (focused)
                 Fill(new Rect(row.x, row.y, row.width, row.height - 1), Accent, 7, 1);
         }

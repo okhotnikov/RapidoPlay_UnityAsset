@@ -61,16 +61,16 @@ namespace RapidoPlay
 
     internal sealed class ScenePickerUI
     {
-        internal static readonly Color Surface = Theme(0x23262C, 0xF7F8FA);
-        internal static readonly Color Panel = Theme(0x2B2F36, 0xE9EDF2);
-        internal static readonly Color Border = Theme(0x414650, 0xCBD0D9);
-        internal static readonly Color Text = Theme(0xF2F4F8, 0x202732);
-        internal static readonly Color Secondary = Theme(0xB0B9C7, 0x505E70);
+        internal static readonly Color Surface = Theme(0x303030, 0xEDEDED);
+        internal static readonly Color Panel = Theme(0x383838, 0xDADADA);
+        internal static readonly Color Border = Theme(0x494949, 0xBDBDBD);
+        internal static readonly Color Text = Theme(0xEEEEEE, 0x202020);
+        internal static readonly Color Secondary = Theme(0xBDBDBD, 0x494949);
         internal static readonly Color Accent = Theme(0x81C6FF, 0x145FA6);
-        internal static readonly Color Gold = Theme(0xFFCE66, 0x885700);
         internal static readonly Color Success = Theme(0x7BDEB7, 0x146348);
-        private static readonly Color ButtonFill = Theme(0x383D46, 0xFFFFFF);
-        private static readonly Color ButtonEdge = Theme(0x505763, 0xB9C2CF);
+        private static readonly Color ButtonFill = Theme(0x515151, 0xFAFAFA);
+        private static readonly Color ButtonEdge = Theme(0x666666, 0xAAAAAA);
+        private static readonly Color PressedFill = Theme(0x232323, 0xCCCCCC);
 
         internal readonly ScenePickerMotion Motion = new();
         internal readonly GUIStyle Body = Label(13, Text);
@@ -78,7 +78,6 @@ namespace RapidoPlay
         internal readonly GUIStyle Caption = Label(12, Secondary);
         internal readonly GUIStyle Small = Label(11, Secondary, true);
         private readonly GUIStyle _button = Label(13, Text, true, TextAnchor.MiddleCenter);
-        private readonly GUIStyle _link = Label(13, Accent, true, TextAnchor.MiddleCenter);
         private readonly GUIStyle _quiet = Label(13, Secondary, false, TextAnchor.MiddleCenter);
         private int _pressedId;
         internal bool PointerInside = true;
@@ -115,7 +114,7 @@ namespace RapidoPlay
             return Motion.Hover(id, inside);
         }
 
-        internal bool Button(Rect rect, int id, GUIContent content, bool emphasized = false)
+        internal bool Button(Rect rect, int id, GUIContent content, bool toggled = false)
         {
             var mouseDown = Event.current.type == EventType.MouseDown;
             var clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
@@ -128,7 +127,6 @@ namespace RapidoPlay
 
             var hover = Hover(rect, id);
             var pressed = _pressedId == id && rect.Contains(Event.current.mousePosition);
-            var surface = emphasized ? Color.Lerp(Surface, Accent, 0.14f) : ButtonFill;
             if (pressed)
             {
                 rect.xMin += 1;
@@ -138,12 +136,13 @@ namespace RapidoPlay
             }
             if (GUI.enabled)
             {
-                Fill(rect, Color.Lerp(surface, Accent, pressed ? 0.28f : hover * 0.13f), 6);
-                Fill(rect, Color.Lerp(emphasized ? Color.Lerp(Border, Accent, 0.4f) : ButtonEdge, Accent, hover), 6, 1);
+                var surface = toggled ? PressedFill : ButtonFill;
+                Fill(rect, pressed ? PressedFill : Color.Lerp(surface, Text, hover * 0.1f), 6);
+                Fill(rect, toggled ? Secondary : Color.Lerp(ButtonEdge, Secondary, hover), 6, 1);
             }
             else
                 Fill(rect, Border, 6, 1);
-            var style = !GUI.enabled ? _quiet : emphasized ? _link : _button;
+            var style = GUI.enabled ? _button : _quiet;
             if (content.image == null)
                 GUI.Label(rect, content, style);
             else

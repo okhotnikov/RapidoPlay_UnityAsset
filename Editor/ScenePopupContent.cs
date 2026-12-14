@@ -213,7 +213,7 @@ namespace RapidoPlay
             };
             _countStyle = Label(12, Secondary, false, TextAnchor.MiddleRight);
             _tabStyle = Label(13, Secondary, true, TextAnchor.MiddleCenter);
-            _activeTabStyle = Label(13, Accent, true, TextAnchor.MiddleCenter);
+            _activeTabStyle = Label(13, Text, true, TextAnchor.MiddleCenter);
             _unityLogo = EditorGUIUtility.IconContent("UnityLogo").image;
         }
 
@@ -279,10 +279,10 @@ namespace RapidoPlay
                     InvalidateScenes();
                 }
                 var hover = _ui.Hover(tab, 3 + i);
-                Fill(new Rect(tab.x + 2, tab.y, tab.width - 4, 38), Color.Lerp(Panel, Accent, hover * 0.08f), 6);
+                Fill(new Rect(tab.x + 2, tab.y, tab.width - 4, 38), Color.Lerp(Panel, Text, hover * 0.08f), 6);
                 GUI.Label(tab, ScopeLabels[i], i == (int)_scope ? _activeTabStyle : _tabStyle);
             }
-            Fill(new Rect(search.x + tab.width * _ui.Motion.TabPosition, tab.yMax - 3, tab.width, 3), Accent, 1);
+            Fill(new Rect(search.x + tab.width * _ui.Motion.TabPosition, tab.yMax - 3, tab.width, 3), Text, 1);
             var count = _visibleScenes.Count == _cachedScenes.Count
                 ? (_visibleScenes.Count == 1 ? "1 scene" : $"{_visibleScenes.Count} scenes")
                 : $"{_visibleScenes.Count} of {_cachedScenes.Count}";
@@ -430,7 +430,7 @@ namespace RapidoPlay
             var top = area.center.y - (filtered ? 40 : 22);
             GUI.Label(new Rect(area.x + Margin, top, area.width - 2 * Margin, 20), title, _ui.Title);
             GUI.Label(new Rect(area.x + Margin, top + 22, area.width - 2 * Margin, 20), hint, _ui.Body);
-            if (filtered && _ui.Button(new Rect(area.x + Margin, top + 50, 130, 38), 6, ClearFilters, true))
+            if (filtered && _ui.Button(new Rect(area.x + Margin, top + 50, 130, 38), 6, ClearFilters))
             {
                 _searchText = string.Empty;
                 _favoritesOnly = false;
