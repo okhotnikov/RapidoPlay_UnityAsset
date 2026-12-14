@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [1.2.0](https://github.com/okhotnikov/RapidoPlay/compare/v1.1.1...v1.2.0) (2026-12-14)
 
 - Restore Unity scene icons, enlarge the picker controls and animate hover and tab changes. Monochrome toolbar icons distinguish Play from Stop by shape.
 - Keep picker actions tied to the original scene when assets move, disappear or reuse a path. Preserve the keyboard target across list reordering.
